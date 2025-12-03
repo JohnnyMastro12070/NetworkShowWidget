@@ -1,0 +1,54 @@
+# Build results
+bin/
+obj/
+Debug/
+Release/
+x64/
+x86/
+*.user
+*.suo
+*.cache
+*.pdb
+*.mdb
+*.local
+*.log
+
+# Visual Studio
+.vs/
+*.vcxproj.user
+*.psess
+*.vsp
+*_i.c
+*_p.c
+
+# DotNet
+*.dll
+*.exe
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# NuGet
+packages/
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+ip_data.json
+
+# Logs
+*.log
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Rider / JetBrains
+.idea/
+*.sln.iml
+
+# Publish
+publish/
