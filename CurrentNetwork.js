@@ -22,6 +22,13 @@ function showIPs() {
 
     // Save file to C:\NetworkShow
     const file = path.join(folder, "ip_data.json");
+	
+	 // If no result, write "Waiting results"
+    if (Object.keys(result).length === 0) {
+        fs.writeFileSync(file, JSON.stringify({ status: "Waiting results" }, null, 2));
+        return;
+    }
+	
     fs.writeFileSync(file, JSON.stringify(result, null, 2));
 
     console.clear();
@@ -32,4 +39,4 @@ function showIPs() {
 }
 
 showIPs();
-setInterval(showIPs, 10000);
+setInterval(showIPs, 30000);

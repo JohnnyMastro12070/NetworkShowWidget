@@ -56,7 +56,7 @@ namespace CurrentNetworkApp
         private void Form_Load(object sender, EventArgs e)
         {
             timer = new Timer();
-            timer.Interval = 60000; // every 1 minutes
+            timer.Interval = 30000; // every 30 seconds
             timer.Tick += Timer_Tick;
             timer.Start();
             LoadIPData();
