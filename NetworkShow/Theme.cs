@@ -7,12 +7,12 @@ internal static class Theme
 {
     public static readonly Color Background = Color.FromArgb(7, 8, 15);
     public static readonly Color Grid = Color.FromArgb(13, 20, 34);
-    public static readonly Color Line = Color.FromArgb(30, 52, 76);
-    public static readonly Color Cyan = Color.FromArgb(0, 240, 255);
-    public static readonly Color Magenta = Color.FromArgb(255, 42, 109);
-    public static readonly Color Yellow = Color.FromArgb(252, 238, 10);
-    public static readonly Color Text = Color.FromArgb(228, 251, 255);
-    public static readonly Color Dim = Color.FromArgb(92, 132, 165);
+    public static readonly Color Line = Color.FromArgb(86, 44, 110);
+    public static readonly Color Red = ColorTranslator.FromHtml("#cf2b2b");
+    public static readonly Color Yellow = ColorTranslator.FromHtml("#fcea51");
+    public static readonly Color Purple = ColorTranslator.FromHtml("#7b369e");
+    public static readonly Color Text = Color.FromArgb(255, 243, 235);
+    public static readonly Color Dim = Color.FromArgb(150, 118, 158);
 
     private static readonly Lazy<string> heading = new(() => Pick("Bahnschrift SemiBold Condensed", "Bahnschrift", "Segoe UI"));
     private static readonly Lazy<string> mono = new(() => Pick("Cascadia Mono", "Consolas", "Courier New"));

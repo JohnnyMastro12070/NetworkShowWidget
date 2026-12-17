@@ -140,7 +140,7 @@ internal sealed class TrayContext : ApplicationContext
         base.Dispose(disposing);
     }
 
-    /// <summary>Neon "IP" with a magenta ghost on a dark tile, drawn at runtime so the repo needs no .ico file.</summary>
+    /// <summary>Neon "IP" with a purple ghost on a dark tile, drawn at runtime so the repo needs no .ico file.</summary>
     private static Icon CreateIcon()
     {
         using var bitmap = new Bitmap(32, 32);
@@ -150,8 +150,8 @@ internal sealed class TrayContext : ApplicationContext
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.Clear(Theme.Background);
             using var font = new Font(Theme.HeadingFamily, 22F, FontStyle.Regular, GraphicsUnit.Pixel);
-            using var ghost = new SolidBrush(Theme.Magenta);
-            using var brush = new SolidBrush(Theme.Cyan);
+            using var ghost = new SolidBrush(Theme.Purple);
+            using var brush = new SolidBrush(Theme.Red);
             using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             g.DrawString("IP", font, ghost, new RectangleF(-1.5f, 0, 32, 30), format);
             g.DrawString("IP", font, brush, new RectangleF(1, 0, 32, 30), format);

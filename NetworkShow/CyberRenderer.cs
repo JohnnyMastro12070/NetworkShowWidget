@@ -10,15 +10,13 @@ namespace NetworkShow;
 /// </summary>
 internal sealed class CyberRenderer : IDisposable
 {
-    private const string Title = "NETWORK//SHOW";
     private const int BaseWidth = 500;
     private const float Margin = 24;
-    private const float HeaderY = 12;
-    private const float HeaderRuleY = 44;
-    private const float BannerY = 52;
+    private const float BannerY = 16;
     private const float BannerLineHeight = 13;
-    private const float SectionY = 102;
-    private const float RowsY = 120;
+    private const float HeaderRuleY = 64;
+    private const float SectionY = 74;
+    private const float RowsY = 92;
     private const float RowHeight = 36;
     private const float FooterGap = 8;
     private const float FooterHeight = 30;
@@ -38,7 +36,6 @@ internal sealed class CyberRenderer : IDisposable
     }
 
     private readonly float scale;
-    private readonly Font titleFont;
     private readonly Font nameFont;
     private readonly Font bannerFont;
     private readonly Font labelFont;
@@ -61,7 +58,6 @@ internal sealed class CyberRenderer : IDisposable
     public CyberRenderer(float scale)
     {
         this.scale = scale;
-        titleFont = new Font(Theme.HeadingFamily, Px(26), FontStyle.Regular, GraphicsUnit.Pixel);
         nameFont = new Font(Theme.HeadingFamily, Px(15), FontStyle.Regular, GraphicsUnit.Pixel);
         bannerFont = new Font(Theme.MonoFamily, Px(12), FontStyle.Regular, GraphicsUnit.Pixel);
         labelFont = new Font(Theme.MonoFamily, Px(10.5f), FontStyle.Regular, GraphicsUnit.Pixel);
@@ -160,15 +156,13 @@ internal sealed class CyberRenderer : IDisposable
         int shift = glitch.RgbShift;
         float right = size.Width - Px(Margin);
 
-        // Header: title with a permanent slight channel split, plus status light.
-        DrawChromatic(g, glitch.Scramble(Title), titleFont, Theme.Cyan, Px(Margin), Px(HeaderY), 1 + shift, alpha);
-
+        // Header: company banner on the left, status light on the right.
         bool online = error is null && rows.Count > 0;
         string status = error is not null ? "ERROR" : online ? "ONLINE" : "NO LINK";
-        Color statusColor = online ? Theme.Yellow : Theme.Magenta;
+        Color statusColor = online ? Theme.Yellow : Theme.Red;
         float statusWidth = g.MeasureString(status, labelFont).Width;
         float statusX = right - statusWidth;
-        float statusY = Px(HeaderY + 10);
+        float statusY = Px(BannerY + BannerLineHeight - 1);
         DrawText(g, glitch.Scramble(status), labelFont, statusColor, statusX, statusY, alpha);
         if (blinkOn)
         {
@@ -177,10 +171,10 @@ internal sealed class CyberRenderer : IDisposable
             g.FillEllipse(dot, statusX - d - Px(6), statusY + Px(3), d, d);
         }
 
-        // Company banner in magenta with a cyan ghost.
+        // Company banner in red with a purple ghost.
         for (int i = 0; i < Banner.Length; i++)
         {
-            DrawChromatic(g, glitch.Scramble(Banner[i]), bannerFont, Theme.Magenta, Px(Margin), Px(BannerY + i * BannerLineHeight), 1 + shift / 2, alpha);
+            DrawChromatic(g, glitch.Scramble(Banner[i]), bannerFont, Theme.Red, Px(Margin), Px(BannerY + i * BannerLineHeight), 1 + shift / 2, alpha);
         }
 
         // Section label: "// IPv4 INTERFACES ──────── [03]"
@@ -212,7 +206,7 @@ internal sealed class CyberRenderer : IDisposable
         DrawText(g, glitch.Scramble(tag), labelFont, Theme.Dim, right - tagWidth - cursorWidth - Px(4), footerY + Px(8), alpha);
         if (blinkOn)
         {
-            using var cursor = new SolidBrush(Fade(Theme.Cyan, alpha));
+            using var cursor = new SolidBrush(Fade(Theme.Red, alpha));
             g.FillRectangle(cursor, right - cursorWidth, footerY + Px(10), cursorWidth, Px(11));
         }
 
@@ -243,7 +237,7 @@ internal sealed class CyberRenderer : IDisposable
         if (rows.Count == 0)
         {
             string message = error ?? "NO ACTIVE INTERFACES DETECTED";
-            DrawChromatic(g, glitch.Scramble(message.ToUpperInvariant()), nameFont, Theme.Magenta, Px(Margin), Px(RowsY + 9), shift, alpha);
+            DrawChromatic(g, glitch.Scramble(message.ToUpperInvariant()), nameFont, Theme.Red, Px(Margin), Px(RowsY + 9), shift, alpha);
             return;
         }
 
@@ -261,7 +255,7 @@ internal sealed class CyberRenderer : IDisposable
             float ipY = top + Px(6);
 
             // Neon glow: a faint halo of offset copies under the address.
-            using (var glow = new SolidBrush(Color.FromArgb((int)(55 * alpha), Theme.Cyan)))
+            using (var glow = new SolidBrush(Color.FromArgb((int)(55 * alpha), Theme.Red)))
             {
                 float o = Px(1.5f);
                 g.DrawString(ip, ipFont, glow, ipX - o, ipY);
@@ -274,7 +268,7 @@ internal sealed class CyberRenderer : IDisposable
 
             float nameX = Px(Margin + 28);
             var nameBox = new RectangleF(nameX, top + Px(9), Math.Max(0, ipX - nameX - Px(12)), Px(22));
-            using (var nameBrush = new SolidBrush(Color.FromArgb((int)(185 * alpha), Theme.Cyan)))
+            using (var nameBrush = new SolidBrush(Fade(Theme.Red, alpha)))
             {
                 g.DrawString(glitch.Scramble(row.Name.ToUpperInvariant()), nameFont, nameBrush, nameBox, ellipsis);
             }
@@ -309,7 +303,7 @@ internal sealed class CyberRenderer : IDisposable
         {
             InterpolationColors = new ColorBlend
             {
-                Colors = new[] { Color.FromArgb(0, Theme.Cyan), Color.FromArgb(22, Theme.Cyan), Color.FromArgb(0, Theme.Cyan) },
+                Colors = new[] { Color.FromArgb(0, Theme.Red), Color.FromArgb(22, Theme.Red), Color.FromArgb(0, Theme.Red) },
                 Positions = new[] { 0f, 0.8f, 1f },
             },
         };
@@ -321,10 +315,10 @@ internal sealed class CyberRenderer : IDisposable
         if (shift > 0)
         {
             float o = Px(shift);
-            using var red = new SolidBrush(Color.FromArgb((int)(150 * alpha), Theme.Magenta));
-            using var blue = new SolidBrush(Color.FromArgb((int)(150 * alpha), Theme.Cyan));
-            g.DrawString(text, font, red, x - o, y);
-            g.DrawString(text, font, blue, x + o, y);
+            using var left = new SolidBrush(Color.FromArgb((int)(170 * alpha), Theme.Purple));
+            using var rightGhost = new SolidBrush(Color.FromArgb((int)(150 * alpha), Theme.Red));
+            g.DrawString(text, font, left, x - o, y);
+            g.DrawString(text, font, rightGhost, x + o, y);
         }
 
         DrawText(g, text, font, color, x, y, alpha);
@@ -377,13 +371,13 @@ internal sealed class CyberRenderer : IDisposable
         float h = size.Height;
         float cut = Px(CornerCut);
 
-        // Header rule with a bright cyan lead-in.
+        // Header rule with a bright red lead-in.
         using (var rule = new Pen(Theme.Line, Px(1)))
         {
             g.DrawLine(rule, Px(20), Px(HeaderRuleY), w - Px(20), Px(HeaderRuleY));
         }
 
-        using (var lead = new Pen(Theme.Cyan, Px(2)))
+        using (var lead = new Pen(Theme.Red, Px(2)))
         {
             g.DrawLine(lead, Px(20), Px(HeaderRuleY), Px(84), Px(HeaderRuleY));
         }
@@ -391,21 +385,21 @@ internal sealed class CyberRenderer : IDisposable
         // Neon frame.
         float half = Px(1.5f) / 2;
         using (var path = FramePath(half, half, w - half, h - half))
-        using (var frame = new Pen(Color.FromArgb(210, Theme.Cyan), Px(1.5f)))
+        using (var frame = new Pen(Color.FromArgb(210, Theme.Red), Px(1.5f)))
         {
             g.DrawPath(frame, path);
         }
 
-        // Accents: thick cyan on the top-left cut, magenta bar top-right, yellow bar bottom-left.
-        using (var accent = new Pen(Theme.Cyan, Px(3)))
+        // Accents: thick red on the top-left cut, purple bar top-right, yellow bar bottom-left.
+        using (var accent = new Pen(Theme.Red, Px(3)))
         {
             g.DrawLine(accent, 0, cut + Px(2), cut + Px(2), 0);
         }
 
-        using (var magenta = new SolidBrush(Theme.Magenta))
+        using (var purple = new SolidBrush(Theme.Purple))
         {
-            g.FillRectangle(magenta, w - Px(160), 0, Px(96), Px(3));
-            g.FillRectangle(magenta, w - Px(56), 0, Px(12), Px(3));
+            g.FillRectangle(purple, w - Px(160), 0, Px(96), Px(3));
+            g.FillRectangle(purple, w - Px(56), 0, Px(12), Px(3));
         }
 
         using (var yellow = new SolidBrush(Theme.Yellow))
@@ -416,7 +410,7 @@ internal sealed class CyberRenderer : IDisposable
         // Tick marks down the right edge.
         using (var tick = new Pen(Color.FromArgb(140, Theme.Dim), Px(1)))
         {
-            for (float y = Px(56); y < Px(96); y += Px(6))
+            for (float y = Px(HeaderRuleY + 10); y < Px(HeaderRuleY + 46); y += Px(6))
             {
                 g.DrawLine(tick, w - Px(8), y, w - Px(4), y);
             }
@@ -462,7 +456,6 @@ internal sealed class CyberRenderer : IDisposable
 
     public void Dispose()
     {
-        titleFont.Dispose();
         nameFont.Dispose();
         bannerFont.Dispose();
         labelFont.Dispose();

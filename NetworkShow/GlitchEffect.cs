@@ -23,7 +23,7 @@ internal sealed class GlitchEffect
 
     public bool Active { get; private set; }
 
-    /// <summary>Extra red/cyan channel split, in unscaled pixels.</summary>
+    /// <summary>Extra purple/red channel split, in unscaled pixels.</summary>
     public int RgbShift { get; private set; }
 
     /// <summary>Chance that a character is swapped for a random glyph this frame.</summary>
@@ -73,8 +73,8 @@ internal sealed class GlitchEffect
             int dx = rng.Next(-maxShift, maxShift + 1);
             Color? tint = rng.NextDouble() switch
             {
-                < 0.25 => Color.FromArgb(55, Theme.Magenta),
-                < 0.45 => Color.FromArgb(45, Theme.Cyan),
+                < 0.25 => Color.FromArgb(55, Theme.Purple),
+                < 0.45 => Color.FromArgb(45, Theme.Red),
                 _ => null,
             };
             slices.Add(new GlitchSlice(y, h, dx, tint));
