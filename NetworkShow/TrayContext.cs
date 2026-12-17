@@ -16,6 +16,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ToolStripMenuItem glitchMenu;
     private readonly ToolStripMenuItem publicIpItem;
     private readonly ToolStripMenuItem hideVirtualItem;
+    private readonly ToolStripMenuItem startupItem;
     private IReadOnlyList<Theme> themes;
     private readonly WidgetSettings settings;
     private readonly FileSystemWatcher? settingsWatcher;
@@ -80,8 +81,13 @@ internal sealed class TrayContext : ApplicationContext
 
         publicIpItem = new ToolStripMenuItem("Show public IP", null, (_, _) => SetPublicIp(!settings.PublicIp)) { Checked = settings.PublicIp };
         hideVirtualItem = new ToolStripMenuItem("Hide virtual adapters", null, (_, _) => SetHideVirtual(!settings.HideVirtualAdapters)) { Checked = settings.HideVirtualAdapters };
+        startupItem = new ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleStartup());
         var menu = new ContextMenuStrip();
-        menu.Opening += (_, _) => UpdateAnimationChecks(); // Refresh the "Follow Windows (on/off)" label.
+        menu.Opening += (_, _) =>
+        {
+            UpdateAnimationChecks(); // Refresh the "Follow Windows (on/off)" label.
+            startupItem.Checked = StartupRegistration.IsEnabled(); // install.ps1 / uninstall.ps1 may have changed it.
+        };
         menu.Items.Add(toggleItem);
         menu.Items.Add(themeMenu);
         menu.Items.Add(animationMenu);
@@ -90,6 +96,7 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(publicIpItem);
         menu.Items.Add(hideVirtualItem);
+        menu.Items.Add(startupItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => Exit()));
 
@@ -215,6 +222,15 @@ internal sealed class TrayContext : ApplicationContext
         settings.Save();
         publicIpItem.Checked = enabled;
         form.SetPublicIpEnabled(enabled);
+    }
+
+    private void ToggleStartup()
+    {
+        bool wanted = !StartupRegistration.IsEnabled();
+        if (StartupRegistration.Set(wanted))
+        {
+            startupItem.Checked = wanted;
+        }
     }
 
     private void SetHideVirtual(bool hide)

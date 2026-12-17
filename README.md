@@ -2,12 +2,23 @@
 
 A small Windows widget that shows this PC's current IPv4 addresses, one line per network adapter, with each adapter's live download/upload speed and a one-minute graph. The header shows whether you have internet and the round trip to your router. It has a neon cyberpunk look with occasional glitch bursts, updates as soon as the network changes, and lives in the system tray.
 
-## Requirements
+## Download (easiest)
+
+1. Open the repository's **Releases** page and download `NetworkShow-<version>-win-x64.zip` (or `win-arm64` for ARM PCs such as Snapdragon laptops).
+2. Extract the zip and put `NetworkShow.exe` somewhere it can stay, for example `%LOCALAPPDATA%\Programs\NetworkShow`.
+3. Double-click `NetworkShow.exe`. Windows may show "Windows protected your PC" because the exe isn't signed: click **More info**, then **Run anyway**.
+4. To start it automatically when you sign in, right-click the tray icon and tick **Start with Windows**.
+
+Nothing else is needed: the exe includes .NET. To update, quit it from the tray, replace the exe and start it again.
+
+## Build from source
+
+### Requirements
 
 - Windows 10 or 11 (x64 or ARM)
 - The **.NET 10 SDK**, from https://dotnet.microsoft.com/download/dotnet/10.0. The installer builds the app, so the .NET 10 *runtime* alone is not enough.
 
-## Install
+### Install
 
 Double-click **`install.cmd`** in this folder. It builds the app into `%LOCALAPPDATA%\Programs\NetworkShow`, makes it start when you sign in, and starts it now. No admin rights needed. The first build downloads packages, so it needs an internet connection.
 
@@ -35,7 +46,7 @@ To remove it, double-click **`uninstall.cmd`**. To also forget the window positi
 - Each row shows `RX` (download) and `TX` (upload) per second, and a graph of the last minute: the filled area is download, the line upload.
 - The header shows `ONLINE // GW 2 MS` (the time to your router), or `LOCAL ONLY` / `NO INTERNET` when Windows reports no internet. Nothing is sent outside your local network to find this out. The only outside request the widget makes is for the public IP: it asks `api.ipify.org` (or `icanhazip.com` as a fallback) when the network changes and every 5 minutes.
 - Alt+F4 hides it to the tray. Click the tray icon (neon "IP") to show or hide it.
-- Hover the tray icon to see the addresses; right-click it for Show/Hide and Exit.
+- Hover the tray icon to see the addresses; right-click it for the options (theme, animations, glitch, size, public IP, hiding virtual adapters, Start with Windows) and Exit.
 
 ## Themes
 
