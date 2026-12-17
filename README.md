@@ -1,6 +1,6 @@
 # NetworkShow
 
-A small Windows widget that shows this PC's current IPv4 addresses, one line per network adapter. It updates as soon as the network changes and lives in the system tray.
+A small Windows widget that shows this PC's current IPv4 addresses, one line per network adapter. It has a neon cyberpunk look with occasional glitch bursts, updates as soon as the network changes, and lives in the system tray.
 
 ## Requirements
 
@@ -19,6 +19,6 @@ This builds the app into `%LOCALAPPDATA%\Programs\NetworkShow`, makes it start w
 
 ## Use
 
-- Drag the window by its title bar; the position is remembered.
-- Alt+F4 hides it to the tray. Click the tray icon (green "IP") to show or hide it.
+- Drag the window from anywhere on it; the position is remembered.
+- Alt+F4 hides it to the tray. Click the tray icon (neon "IP") to show or hide it.
 - Hover the tray icon to see the addresses; right-click it for Show/Hide and Exit.

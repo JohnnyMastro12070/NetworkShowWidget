@@ -1,23 +1,30 @@
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace NetworkShow;
 
+/// <summary>
+/// Borderless, custom-painted widget window. Drag it anywhere on its surface.
+/// Animates (scan beam, blinking, decode, glitch bursts) only while visible and
+/// only if Windows animations are turned on.
+/// </summary>
 internal sealed class WidgetForm : Form
 {
-    private static readonly string[] Banner =
-    {
-        "      ___ __________________  ___  __       ",
-        "|\\ | |__   | ____________ |  |__  /  ` |__| ",
-        "| \\| |___  | ____________ |  |___ \\__, |  | ",
-    };
+    private const int FastFrameMs = 33;  // during glitches and decodes
+    private const int IdleFrameMs = 66;  // scan beam and blinking only
 
-    private const string Rule = "=====================================";
-
-    private readonly Label content;
+    private readonly CyberRenderer renderer;
+    private readonly GlitchEffect glitch;
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly System.Windows.Forms.Timer frameTimer;
     private readonly System.Windows.Forms.Timer pollTimer;
     private readonly System.Windows.Forms.Timer debounceTimer;
+    private Bitmap? frame;
+    private bool animate = AnimationsEnabled();
+    private bool wasLive = true;
+    private bool lastBlinkOn;
+    private Rectangle lastBeam;
 
     /// <summary>Raised after each refresh with the addresses that were shown.</summary>
     public event Action<IReadOnlyList<AdapterAddress>>? Refreshed;
@@ -34,27 +41,22 @@ internal sealed class WidgetForm : Form
 
     public WidgetForm()
     {
-        Text = " ";
-        ControlBox = false;
-        ShowIcon = false;
+        Text = "NetworkShow";
+        FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
+        ShowIcon = false;
+        MaximizeBox = false;
+        MinimizeBox = false;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        BackColor = Color.Black;
-        Padding = new Padding(6);
+        BackColor = Theme.Background;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
 
-        content = new Label
-        {
-            AutoSize = true,
-            BackColor = Color.Black,
-            ForeColor = Color.LightGreen,
-            Font = new Font("Consolas", 14.25F, FontStyle.Regular, GraphicsUnit.Point),
-            UseMnemonic = false,
-        };
-        Controls.Add(content);
+        renderer = new CyberRenderer(DeviceDpi / 96f);
+        glitch = new GlitchEffect(clock.ElapsedMilliseconds);
+
+        frameTimer = new System.Windows.Forms.Timer { Interval = IdleFrameMs };
+        frameTimer.Tick += (_, _) => OnFrame();
 
         pollTimer = new System.Windows.Forms.Timer { Interval = 10_000 };
         pollTimer.Tick += (_, _) => RefreshAddresses();
@@ -95,48 +97,140 @@ internal sealed class WidgetForm : Form
 
     private void RefreshAddresses()
     {
+        animate = AnimationsEnabled();
+        long now = clock.ElapsedMilliseconds;
+
         List<AdapterAddress> addresses;
-        var text = new StringBuilder();
-        foreach (var line in Banner)
-        {
-            text.AppendLine(line);
-        }
-
-        text.AppendLine(Rule);
-        text.AppendLine($"🔄 Last Updated: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        text.AppendLine(Rule);
-
+        string? error = null;
         try
         {
             addresses = NetworkReader.GetIPv4Addresses();
-            if (addresses.Count == 0)
-            {
-                text.Append("⚠️  No network interfaces found");
-            }
-            else
-            {
-                text.AppendJoin(Environment.NewLine, addresses.Select(a => $"🌐 {a.AdapterName}: {a.Address}"));
-            }
         }
         catch (NetworkInformationException ex)
         {
             addresses = new List<AdapterAddress>();
-            text.AppendLine("❌ Error reading network adapters:");
-            text.Append(ex.Message);
+            error = ex.Message;
         }
 
-        content.Text = text.ToString();
+        bool changed = renderer.SetData(addresses, error, now, animate);
+        if (changed && animate)
+        {
+            glitch.Trigger(now, 450);
+        }
+
+        var size = renderer.Size;
+        if (ClientSize != size)
+        {
+            ClientSize = size;
+            UpdateShape();
+        }
+
+        Invalidate();
+        StartFramesIfNeeded();
         Refreshed?.Invoke(addresses);
     }
 
-    protected override void OnHandleCreated(EventArgs e)
+    private void OnFrame()
     {
-        base.OnHandleCreated(e);
+        if (!Visible || !animate)
+        {
+            frameTimer.Stop();
+            return;
+        }
 
-        // Dark title bar to match the black body (Windows 10 20H1+ / Windows 11).
-        const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-        int useDark = 1;
-        _ = DwmSetWindowAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
+        long now = clock.ElapsedMilliseconds;
+        var size = ClientSize;
+        glitch.Update(now, size.Width, size.Height);
+        bool live = glitch.Active || renderer.IsDecoding(now);
+        bool blinkOn = CyberRenderer.IsBlinkOn(now, animate);
+        frameTimer.Interval = live ? FastFrameMs : IdleFrameMs;
+
+        // Calm frames only change where the beam was and is now; repaint just that strip.
+        var beam = renderer.BeamBounds(size, now);
+        if (live || wasLive || blinkOn != lastBlinkOn)
+        {
+            Invalidate();
+        }
+        else
+        {
+            Invalidate(Rectangle.Union(lastBeam, beam));
+        }
+
+        wasLive = live;
+        lastBlinkOn = blinkOn;
+        lastBeam = beam;
+    }
+
+    private void StartFramesIfNeeded()
+    {
+        if (Visible && animate && !frameTimer.Enabled)
+        {
+            frameTimer.Start();
+        }
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        if (Visible)
+        {
+            StartFramesIfNeeded();
+        }
+        else
+        {
+            frameTimer.Stop();
+        }
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        // Everything is painted in OnPaint from one buffer.
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var size = ClientSize;
+        if (size.Width <= 0 || size.Height <= 0)
+        {
+            return;
+        }
+
+        if (frame is null || frame.Size != size)
+        {
+            frame?.Dispose();
+            frame = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        }
+
+        // The clip keeps calm-frame strip repaints cheap.
+        using (var g = Graphics.FromImage(frame))
+        {
+            g.SetClip(e.ClipRectangle);
+            renderer.Render(g, size, clock.ElapsedMilliseconds, glitch, animate);
+        }
+
+        CyberRenderer.Present(e.Graphics, frame, glitch);
+    }
+
+    private void UpdateShape()
+    {
+        var old = Region;
+        Region = renderer.CreateShape(ClientSize);
+        old?.Dispose();
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_NCHITTEST = 0x0084;
+        const int HTCLIENT = 1;
+        const int HTCAPTION = 2;
+
+        base.WndProc(ref m);
+
+        // The whole surface acts as a title bar, so the borderless window can be dragged.
+        if (m.Msg == WM_NCHITTEST && m.Result == HTCLIENT)
+        {
+            m.Result = HTCAPTION;
+        }
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -159,13 +253,24 @@ internal sealed class WidgetForm : Form
         {
             NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
             NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
+            frameTimer.Dispose();
             pollTimer.Dispose();
             debounceTimer.Dispose();
+            renderer.Dispose();
+            frame?.Dispose();
         }
 
         base.Dispose(disposing);
     }
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+    /// <summary>Honours Settings → Accessibility → Visual effects → Animation effects.</summary>
+    private static bool AnimationsEnabled()
+    {
+        const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+        bool enabled = true;
+        return !SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, ref enabled, 0) || enabled;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SystemParametersInfo(uint action, uint param, ref bool value, uint winIni);
 }

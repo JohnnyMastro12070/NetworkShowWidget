@@ -140,7 +140,7 @@ internal sealed class TrayContext : ApplicationContext
         base.Dispose(disposing);
     }
 
-    /// <summary>Green "IP" on black, drawn at runtime so the repo needs no .ico file.</summary>
+    /// <summary>Neon "IP" with a magenta ghost on a dark tile, drawn at runtime so the repo needs no .ico file.</summary>
     private static Icon CreateIcon()
     {
         using var bitmap = new Bitmap(32, 32);
@@ -148,11 +148,15 @@ internal sealed class TrayContext : ApplicationContext
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            g.Clear(Color.Black);
-            using var font = new Font("Consolas", 15F, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var brush = new SolidBrush(Color.LightGreen);
+            g.Clear(Theme.Background);
+            using var font = new Font(Theme.HeadingFamily, 22F, FontStyle.Regular, GraphicsUnit.Pixel);
+            using var ghost = new SolidBrush(Theme.Magenta);
+            using var brush = new SolidBrush(Theme.Cyan);
             using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString("IP", font, brush, new RectangleF(0, 0, 32, 32), format);
+            g.DrawString("IP", font, ghost, new RectangleF(-1.5f, 0, 32, 30), format);
+            g.DrawString("IP", font, brush, new RectangleF(1, 0, 32, 30), format);
+            using var bar = new SolidBrush(Theme.Yellow);
+            g.FillRectangle(bar, 4, 28, 24, 3);
         }
 
         IntPtr hIcon = bitmap.GetHicon();
