@@ -15,8 +15,14 @@ internal sealed class WidgetSettings
     /// <summary>Name of the theme to use; one of <see cref="AvailableThemes"/>. Unknown names use the default.</summary>
     public string Theme { get; set; } = NetworkShow.Theme.Default.Name;
 
+    /// <summary>"on" (default) or "off"; "auto" follows the Windows animation-effects setting.</summary>
+    public string Animations { get; set; } = AnimationModes.Default.ToName();
+
     /// <summary>Written to the file so whoever edits it can see the choices; ignored when reading.</summary>
     public string[] AvailableThemes => NetworkShow.Theme.All.Select(t => t.Name).ToArray();
+
+    /// <summary>Written to the file so whoever edits it can see the choices; ignored when reading.</summary>
+    public string[] AvailableAnimations => AnimationModes.Names;
 
     public static string FilePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

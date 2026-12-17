@@ -64,12 +64,11 @@ internal sealed record Theme
         Dim = Color.FromArgb(150, 118, 158),
     };
 
-    /// <summary>Cyan, magenta and yellow with the NETWORK//SHOW heading.</summary>
+    /// <summary>Cyan, magenta and yellow.</summary>
     public static readonly Theme Neon = new()
     {
         Name = "neon",
         DisplayName = "Neon",
-        Title = "NETWORK//SHOW",
         Background = Color.FromArgb(7, 8, 15),
         Grid = Color.FromArgb(13, 20, 34),
         Line = Color.FromArgb(30, 52, 76),

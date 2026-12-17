@@ -21,7 +21,8 @@ internal sealed class WidgetForm : Form
     private readonly System.Windows.Forms.Timer pollTimer;
     private readonly System.Windows.Forms.Timer debounceTimer;
     private Bitmap? frame;
-    private bool animate = AnimationsEnabled();
+    private AnimationMode animationMode;
+    private bool animate;
     private bool wasLive = true;
     private bool lastBlinkOn;
     private Rectangle lastBeam;
@@ -39,8 +40,10 @@ internal sealed class WidgetForm : Form
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool AllowClose { get; set; }
 
-    public WidgetForm(Theme theme)
+    public WidgetForm(Theme theme, AnimationMode animationMode)
     {
+        this.animationMode = animationMode;
+        animate = ResolveAnimate();
         Text = "NetworkShow";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -97,6 +100,30 @@ internal sealed class WidgetForm : Form
         Invalidate();
     }
 
+    /// <summary>Switches animations on, off or back to following Windows, immediately.</summary>
+    public void SetAnimationMode(AnimationMode mode)
+    {
+        animationMode = mode;
+        animate = ResolveAnimate();
+        if (animate)
+        {
+            StartFramesIfNeeded();
+        }
+        else
+        {
+            frameTimer.Stop();
+        }
+
+        Invalidate();
+    }
+
+    private bool ResolveAnimate() => animationMode switch
+    {
+        AnimationMode.On => true,
+        AnimationMode.Off => false,
+        _ => WindowsAnimationsEnabled(),
+    };
+
     public void Start()
     {
         RefreshAddresses();
@@ -119,7 +146,7 @@ internal sealed class WidgetForm : Form
 
     private void RefreshAddresses()
     {
-        animate = AnimationsEnabled();
+        animate = ResolveAnimate();
         long now = clock.ElapsedMilliseconds;
 
         List<AdapterAddress> addresses;
@@ -285,8 +312,8 @@ internal sealed class WidgetForm : Form
         base.Dispose(disposing);
     }
 
-    /// <summary>Honours Settings → Accessibility → Visual effects → Animation effects.</summary>
-    private static bool AnimationsEnabled()
+    /// <summary>Settings → Accessibility → Visual effects → Animation effects.</summary>
+    public static bool WindowsAnimationsEnabled()
     {
         const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
         bool enabled = true;

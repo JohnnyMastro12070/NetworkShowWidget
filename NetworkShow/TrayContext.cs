@@ -11,19 +11,22 @@ internal sealed class TrayContext : ApplicationContext
     private readonly NotifyIcon trayIcon;
     private readonly ToolStripMenuItem toggleItem;
     private readonly ToolStripMenuItem themeMenu;
+    private readonly ToolStripMenuItem animationMenu;
     private readonly WidgetSettings settings;
     private readonly FileSystemWatcher? settingsWatcher;
     private readonly System.Windows.Forms.Timer reloadTimer;
     private Icon icon;
     private Theme theme;
+    private AnimationMode animationMode;
 
     public TrayContext()
     {
         settings = WidgetSettings.Load();
         theme = Theme.Find(settings.Theme);
+        animationMode = AnimationModes.Parse(settings.Animations);
         settings.Save(); // Writes Theme and AvailableThemes into older files so the choice is visible.
 
-        form = new WidgetForm(theme);
+        form = new WidgetForm(theme, animationMode);
         form.Moved += SavePosition;
         form.HideRequested += () => SetShown(false);
         form.Refreshed += UpdateTooltip;
@@ -43,9 +46,19 @@ internal sealed class TrayContext : ApplicationContext
         }
 
         UpdateThemeChecks();
+
+        animationMenu = new ToolStripMenuItem("Animations");
+        foreach (var mode in new[] { AnimationMode.Auto, AnimationMode.On, AnimationMode.Off })
+        {
+            animationMenu.DropDownItems.Add(new ToolStripMenuItem(mode.ToString(), null, (_, _) => SelectAnimationMode(mode)) { Tag = mode });
+        }
+
+        UpdateAnimationChecks();
         var menu = new ContextMenuStrip();
+        menu.Opening += (_, _) => UpdateAnimationChecks(); // Refresh the "Follow Windows (on/off)" label.
         menu.Items.Add(toggleItem);
         menu.Items.Add(themeMenu);
+        menu.Items.Add(animationMenu);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => Exit()));
 
@@ -118,6 +131,45 @@ internal sealed class TrayContext : ApplicationContext
         if (wanted != theme)
         {
             ApplyTheme(wanted);
+        }
+
+        var wantedMode = AnimationModes.Parse(fromFile.Animations);
+        settings.Animations = fromFile.Animations;
+        if (wantedMode != animationMode)
+        {
+            ApplyAnimationMode(wantedMode);
+        }
+    }
+
+    private void SelectAnimationMode(AnimationMode mode)
+    {
+        settings.Animations = mode.ToName();
+        settings.Save();
+        if (mode != animationMode)
+        {
+            ApplyAnimationMode(mode);
+        }
+    }
+
+    private void ApplyAnimationMode(AnimationMode mode)
+    {
+        animationMode = mode;
+        form.SetAnimationMode(mode);
+        UpdateAnimationChecks();
+    }
+
+    private void UpdateAnimationChecks()
+    {
+        foreach (ToolStripMenuItem item in animationMenu.DropDownItems)
+        {
+            var mode = (AnimationMode)item.Tag!;
+            item.Checked = mode == animationMode;
+            item.Text = mode switch
+            {
+                AnimationMode.Auto => $"Follow Windows ({(WidgetForm.WindowsAnimationsEnabled() ? "on" : "off")})",
+                AnimationMode.On => "On",
+                _ => "Off",
+            };
         }
     }
 

@@ -37,7 +37,7 @@ To remove it, double-click **`uninstall.cmd`**. To also forget the window positi
 Three themes are built in:
 
 - **crimson** (default): red, yellow and purple, with the NE TECH banner on top.
-- **neon**: cyan, magenta and yellow, with a NETWORK//SHOW heading.
+- **neon**: cyan, magenta and yellow.
 - **capri**: red, green and near-black, after the colours of [Capri](https://github.com/lachydotmcg/capri-desktop) herself.
 
 Pick one from the tray icon's right-click menu (**Theme**), or set `"Theme"` in `%LOCALAPPDATA%\NetworkShow\settings.json`:
@@ -48,8 +48,18 @@ Pick one from the tray icon's right-click menu (**Theme**), or set `"Theme"` in 
   "Y": 200,
   "Visible": true,
   "Theme": "neon",
-  "AvailableThemes": [ "crimson", "neon", "capri" ]
+  "Animations": "on",
+  "AvailableThemes": [ "crimson", "neon", "capri" ],
+  "AvailableAnimations": [ "auto", "on", "off" ]
 }
 ```
 
-Changes to the file apply immediately while the widget is running. `AvailableThemes` only lists the choices; editing it does nothing. An unknown name falls back to crimson.
+Changes to the file apply immediately while the widget is running. The `Available...` lists only show the choices; editing them does nothing. An unknown theme name falls back to crimson.
+
+## Animations
+
+The scan beam, blinking, decode effect and glitches are **on** by default. Change it from the tray menu (**Animations**) or with `"Animations"` in settings.json:
+
+- **on**: always animate.
+- **off**: a still display.
+- **auto** (*Follow Windows* in the menu): animate only when Windows' *Settings → Accessibility → Visual effects → Animation effects* is on.
