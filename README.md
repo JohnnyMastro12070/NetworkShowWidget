@@ -22,3 +22,25 @@ This builds the app into `%LOCALAPPDATA%\Programs\NetworkShow`, makes it start w
 - Drag the window from anywhere on it; the position is remembered.
 - Alt+F4 hides it to the tray. Click the tray icon (neon "IP") to show or hide it.
 - Hover the tray icon to see the addresses; right-click it for Show/Hide and Exit.
+
+## Themes
+
+Three themes are built in:
+
+- **crimson** (default): red, yellow and purple, with the NE TECH banner on top.
+- **neon**: cyan, magenta and yellow, with a NETWORK//SHOW heading.
+- **capri**: red, green and near-black, after the colours of [Capri](https://github.com/lachydotmcg/capri-desktop) herself.
+
+Pick one from the tray icon's right-click menu (**Theme**), or set `"Theme"` in `%LOCALAPPDATA%\NetworkShow\settings.json`:
+
+```json
+{
+  "X": 200,
+  "Y": 200,
+  "Visible": true,
+  "Theme": "neon",
+  "AvailableThemes": [ "crimson", "neon", "capri" ]
+}
+```
+
+Changes to the file apply immediately while the widget is running. `AvailableThemes` only lists the choices; editing it does nothing. An unknown name falls back to crimson.

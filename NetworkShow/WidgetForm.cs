@@ -39,7 +39,7 @@ internal sealed class WidgetForm : Form
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool AllowClose { get; set; }
 
-    public WidgetForm()
+    public WidgetForm(Theme theme)
     {
         Text = "NetworkShow";
         FormBorderStyle = FormBorderStyle.None;
@@ -49,10 +49,10 @@ internal sealed class WidgetForm : Form
         MinimizeBox = false;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
-        BackColor = Theme.Background;
+        BackColor = theme.Background;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
 
-        renderer = new CyberRenderer(DeviceDpi / 96f);
+        renderer = new CyberRenderer(DeviceDpi / 96f, theme);
         glitch = new GlitchEffect(clock.ElapsedMilliseconds);
 
         frameTimer = new System.Windows.Forms.Timer { Interval = IdleFrameMs };
@@ -73,6 +73,28 @@ internal sealed class WidgetForm : Form
         NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
 
         ResizeEnd += (_, _) => Moved?.Invoke();
+    }
+
+    /// <summary>Switches theme live, resizing if the new theme adds or removes the title, with a glitch as the transition.</summary>
+    public void ApplyTheme(Theme theme)
+    {
+        BackColor = theme.Background;
+        renderer.SetTheme(theme);
+
+        var size = renderer.Size;
+        if (ClientSize != size)
+        {
+            ClientSize = size;
+            UpdateShape();
+        }
+
+        if (animate)
+        {
+            glitch.Trigger(clock.ElapsedMilliseconds, 500);
+            StartFramesIfNeeded();
+        }
+
+        Invalidate();
     }
 
     public void Start()
@@ -208,7 +230,7 @@ internal sealed class WidgetForm : Form
             renderer.Render(g, size, clock.ElapsedMilliseconds, glitch, animate);
         }
 
-        CyberRenderer.Present(e.Graphics, frame, glitch);
+        renderer.Present(e.Graphics, frame, glitch);
     }
 
     private void UpdateShape()

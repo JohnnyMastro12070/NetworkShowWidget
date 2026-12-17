@@ -9,15 +9,21 @@ internal sealed class TrayContext : ApplicationContext
 {
     private readonly WidgetForm form;
     private readonly NotifyIcon trayIcon;
-    private readonly Icon icon;
     private readonly ToolStripMenuItem toggleItem;
+    private readonly ToolStripMenuItem themeMenu;
     private readonly WidgetSettings settings;
+    private readonly FileSystemWatcher? settingsWatcher;
+    private readonly System.Windows.Forms.Timer reloadTimer;
+    private Icon icon;
+    private Theme theme;
 
     public TrayContext()
     {
         settings = WidgetSettings.Load();
+        theme = Theme.Find(settings.Theme);
+        settings.Save(); // Writes Theme and AvailableThemes into older files so the choice is visible.
 
-        form = new WidgetForm();
+        form = new WidgetForm(theme);
         form.Moved += SavePosition;
         form.HideRequested += () => SetShown(false);
         form.Refreshed += UpdateTooltip;
@@ -28,10 +34,18 @@ internal sealed class TrayContext : ApplicationContext
             ExitThread();
         };
 
-        icon = CreateIcon();
+        icon = CreateIcon(theme);
         toggleItem = new ToolStripMenuItem("Hide", null, (_, _) => ToggleForm());
+        themeMenu = new ToolStripMenuItem("Theme");
+        foreach (var t in Theme.All)
+        {
+            themeMenu.DropDownItems.Add(new ToolStripMenuItem(t.DisplayName, null, (_, _) => SelectTheme(t)) { Tag = t });
+        }
+
+        UpdateThemeChecks();
         var menu = new ContextMenuStrip();
         menu.Items.Add(toggleItem);
+        menu.Items.Add(themeMenu);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => Exit()));
 
@@ -55,6 +69,87 @@ internal sealed class TrayContext : ApplicationContext
         PlaceForm();
 
         SetShown(settings.Visible);
+
+        // Apply a theme typed into settings.json without restarting. Editors save in several
+        // steps, so changes are debounced and a half-written file is simply skipped.
+        reloadTimer = new System.Windows.Forms.Timer { Interval = 400 };
+        reloadTimer.Tick += (_, _) =>
+        {
+            reloadTimer.Stop();
+            ReloadThemeFromFile();
+        };
+        settingsWatcher = CreateSettingsWatcher();
+    }
+
+    private FileSystemWatcher? CreateSettingsWatcher()
+    {
+        try
+        {
+            var watcher = new FileSystemWatcher(Path.GetDirectoryName(WidgetSettings.FilePath)!, Path.GetFileName(WidgetSettings.FilePath))
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+            };
+            FileSystemEventHandler onChange = (_, _) => form.BeginInvoke(() =>
+            {
+                reloadTimer.Stop();
+                reloadTimer.Start();
+            });
+            watcher.Changed += onChange;
+            watcher.Created += onChange;
+            watcher.Renamed += (_, _) => onChange(null!, null!);
+            watcher.EnableRaisingEvents = true;
+            return watcher;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return null; // Live reload is a convenience; the theme still applies on next start.
+        }
+    }
+
+    private void ReloadThemeFromFile()
+    {
+        if (!WidgetSettings.TryLoad(out var fromFile))
+        {
+            return;
+        }
+
+        var wanted = Theme.Find(fromFile.Theme);
+        settings.Theme = fromFile.Theme;
+        if (wanted != theme)
+        {
+            ApplyTheme(wanted);
+        }
+    }
+
+    private void SelectTheme(Theme selected)
+    {
+        settings.Theme = selected.Name;
+        settings.Save();
+        if (selected != theme)
+        {
+            ApplyTheme(selected);
+        }
+    }
+
+    private void ApplyTheme(Theme selected)
+    {
+        theme = selected;
+        form.ApplyTheme(selected);
+
+        var old = icon;
+        icon = CreateIcon(selected);
+        trayIcon.Icon = icon;
+        old.Dispose();
+
+        UpdateThemeChecks();
+    }
+
+    private void UpdateThemeChecks()
+    {
+        foreach (ToolStripMenuItem item in themeMenu.DropDownItems)
+        {
+            item.Checked = item.Tag is Theme t && t == theme;
+        }
     }
 
     private void PlaceForm()
@@ -132,6 +227,8 @@ internal sealed class TrayContext : ApplicationContext
     {
         if (disposing)
         {
+            settingsWatcher?.Dispose();
+            reloadTimer.Dispose();
             trayIcon.Dispose();
             form.Dispose();
             icon.Dispose();
@@ -140,22 +237,22 @@ internal sealed class TrayContext : ApplicationContext
         base.Dispose(disposing);
     }
 
-    /// <summary>Neon "IP" with a purple ghost on a dark tile, drawn at runtime so the repo needs no .ico file.</summary>
-    private static Icon CreateIcon()
+    /// <summary>"IP" with a channel-split ghost on a dark tile, in the theme's colours; drawn at runtime so the repo needs no .ico file.</summary>
+    private static Icon CreateIcon(Theme theme)
     {
         using var bitmap = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bitmap))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            g.Clear(Theme.Background);
+            g.Clear(theme.Background);
             using var font = new Font(Theme.HeadingFamily, 22F, FontStyle.Regular, GraphicsUnit.Pixel);
-            using var ghost = new SolidBrush(Theme.Purple);
-            using var brush = new SolidBrush(Theme.Red);
+            using var ghost = new SolidBrush(theme.Secondary);
+            using var brush = new SolidBrush(theme.Primary);
             using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             g.DrawString("IP", font, ghost, new RectangleF(-1.5f, 0, 32, 30), format);
             g.DrawString("IP", font, brush, new RectangleF(1, 0, 32, 30), format);
-            using var bar = new SolidBrush(Theme.Yellow);
+            using var bar = new SolidBrush(theme.Accent);
             g.FillRectangle(bar, 4, 28, 24, 3);
         }
 

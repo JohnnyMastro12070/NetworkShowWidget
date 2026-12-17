@@ -1,7 +1,15 @@
 namespace NetworkShow;
 
 /// <summary>A horizontal band of the frame drawn shifted sideways during a glitch.</summary>
-internal readonly record struct GlitchSlice(int Y, int Height, int OffsetX, Color? Tint);
+internal readonly record struct GlitchSlice(int Y, int Height, int OffsetX, SliceTint Tint);
+
+/// <summary>Which theme colour, if any, washes over a glitch slice.</summary>
+internal enum SliceTint
+{
+    None,
+    Primary,
+    Secondary,
+}
 
 /// <summary>
 /// Schedules short glitch bursts at random intervals and, while one is running,
@@ -23,7 +31,7 @@ internal sealed class GlitchEffect
 
     public bool Active { get; private set; }
 
-    /// <summary>Extra purple/red channel split, in unscaled pixels.</summary>
+    /// <summary>Extra channel split (secondary left, primary right), in unscaled pixels.</summary>
     public int RgbShift { get; private set; }
 
     /// <summary>Chance that a character is swapped for a random glyph this frame.</summary>
@@ -71,11 +79,11 @@ internal sealed class GlitchEffect
             int h = rng.Next(3, Math.Max(4, height / 7));
             int y = rng.Next(0, Math.Max(1, height - h));
             int dx = rng.Next(-maxShift, maxShift + 1);
-            Color? tint = rng.NextDouble() switch
+            var tint = rng.NextDouble() switch
             {
-                < 0.25 => Color.FromArgb(55, Theme.Purple),
-                < 0.45 => Color.FromArgb(45, Theme.Red),
-                _ => null,
+                < 0.25 => SliceTint.Secondary,
+                < 0.45 => SliceTint.Primary,
+                _ => SliceTint.None,
             };
             slices.Add(new GlitchSlice(y, h, dx, tint));
         }
