@@ -4,18 +4,27 @@ A small Windows widget that shows this PC's current IPv4 addresses, one line per
 
 ## Requirements
 
-- Windows 10 or 11
-- .NET 10 SDK (to build) or .NET 10 Desktop Runtime (to run)
+- Windows 10 or 11 (x64 or ARM)
+- The **.NET 10 SDK**, from https://dotnet.microsoft.com/download/dotnet/10.0. The installer builds the app, so the .NET 10 *runtime* alone is not enough.
 
 ## Install
 
-From a PowerShell window in this folder:
+Double-click **`install.cmd`** in this folder. It builds the app into `%LOCALAPPDATA%\Programs\NetworkShow`, makes it start when you sign in, and starts it now. No admin rights needed. The first build downloads packages, so it needs an internet connection.
+
+To remove it, double-click **`uninstall.cmd`**. To also forget the window position and theme, run it from a terminal with `-RemoveSettings`:
 
 ```powershell
-.\install.ps1
+.\uninstall.cmd -RemoveSettings
 ```
 
-This builds the app into `%LOCALAPPDATA%\Programs\NetworkShow`, makes it start when you sign in, and starts it now. No admin rights needed. Run `.\uninstall.ps1` to remove it (add `-RemoveSettings` to also forget the window position).
+### If the install fails
+
+- **"running scripts is disabled" or "is not digitally signed"**: you ran `install.ps1` directly. Use `install.cmd`, which runs the script anyway, or:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\install.ps1
+  ```
+- **"The .NET 10 SDK isn't installed"** or **"'dotnet' command wasn't found"**: install the .NET 10 SDK (not just the runtime) from the link above, close the window, and run `install.cmd` again.
+- **The build fails while restoring packages**: check the internet connection; the first build downloads packages from nuget.org.
 
 ## Use
 

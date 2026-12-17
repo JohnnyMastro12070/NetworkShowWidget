@@ -23,7 +23,7 @@ dotnet run --project NetworkShow
 .\uninstall.ps1
 ```
 
-The build treats warnings as errors (including WinForms analyzers such as WFO1000: public properties on controls need `[DesignerSerializationVisibility(Hidden)]`). There are no tests. `install.ps1` publishes a framework-dependent single-file exe to `%LOCALAPPDATA%\Programs\NetworkShow`, stopping any running copy first.
+The build treats warnings as errors (including WinForms analyzers such as WFO1000: public properties on controls need `[DesignerSerializationVisibility(Hidden)]`). There are no tests. `install.ps1` checks for the .NET 10 SDK (runtime alone can't build) and picks `win-x64` or `win-arm64` from the OS architecture, then publishes a framework-dependent single-file exe to `%LOCALAPPDATA%\Programs\NetworkShow`, stopping any running copy first. `install.cmd` / `uninstall.cmd` wrap the scripts with `-ExecutionPolicy Bypass` so they work when double-clicked, under restrictive execution policy, or from a downloaded ZIP; `.gitattributes` keeps them CRLF. Keep the .ps1/.cmd files ASCII-only: Windows PowerShell 5.1 reads BOM-less files as ANSI.
 
 ## How it fits together
 
