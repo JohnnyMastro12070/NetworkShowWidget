@@ -36,7 +36,6 @@ packages/
 *.snupkg
 project.lock.json
 project.fragment.lock.json
-ip_data.json
 
 # Logs
 *.log
