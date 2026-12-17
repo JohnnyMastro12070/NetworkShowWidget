@@ -12,24 +12,36 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ToolStripMenuItem toggleItem;
     private readonly ToolStripMenuItem themeMenu;
     private readonly ToolStripMenuItem animationMenu;
+    private readonly ToolStripMenuItem sizeMenu;
+    private readonly ToolStripMenuItem glitchMenu;
+    private readonly ToolStripMenuItem publicIpItem;
+    private readonly ToolStripMenuItem hideVirtualItem;
+    private IReadOnlyList<Theme> themes;
     private readonly WidgetSettings settings;
     private readonly FileSystemWatcher? settingsWatcher;
     private readonly System.Windows.Forms.Timer reloadTimer;
     private Icon icon;
     private Theme theme;
     private AnimationMode animationMode;
+    private int sizePercent;
+    private GlitchLevel glitchLevel;
 
     public TrayContext()
     {
         settings = WidgetSettings.Load();
-        theme = Theme.Find(settings.Theme);
+        themes = CustomTheme.Catalog(settings.CustomThemes);
+        theme = CustomTheme.Find(themes, settings.Theme);
         animationMode = AnimationModes.Parse(settings.Animations);
+        sizePercent = WidgetSizes.Normalize(settings.Size);
+        glitchLevel = GlitchLevel.Find(settings.Glitch);
         settings.Save(); // Writes Theme and AvailableThemes into older files so the choice is visible.
 
-        form = new WidgetForm(theme, animationMode);
+        form = new WidgetForm(theme, animationMode, sizePercent, glitchLevel);
         form.Moved += SavePosition;
         form.HideRequested += () => SetShown(false);
         form.Refreshed += UpdateTooltip;
+        form.SetAdapterFilter(AdapterFilterFrom(settings));
+        form.SetPublicIpEnabled(settings.PublicIp);
         // Task Manager "End task", Windows shutdown etc. really close the form: end the app with it.
         form.FormClosed += (_, _) =>
         {
@@ -40,12 +52,7 @@ internal sealed class TrayContext : ApplicationContext
         icon = CreateIcon(theme);
         toggleItem = new ToolStripMenuItem("Hide", null, (_, _) => ToggleForm());
         themeMenu = new ToolStripMenuItem("Theme");
-        foreach (var t in Theme.All)
-        {
-            themeMenu.DropDownItems.Add(new ToolStripMenuItem(t.DisplayName, null, (_, _) => SelectTheme(t)) { Tag = t });
-        }
-
-        UpdateThemeChecks();
+        RebuildThemeMenu();
 
         animationMenu = new ToolStripMenuItem("Animations");
         foreach (var mode in new[] { AnimationMode.Auto, AnimationMode.On, AnimationMode.Off })
@@ -54,11 +61,35 @@ internal sealed class TrayContext : ApplicationContext
         }
 
         UpdateAnimationChecks();
+
+        sizeMenu = new ToolStripMenuItem("Size");
+        foreach (int percent in WidgetSizes.Presets)
+        {
+            sizeMenu.DropDownItems.Add(new ToolStripMenuItem($"{percent}%", null, (_, _) => SelectSize(percent)) { Tag = percent });
+        }
+
+        UpdateSizeChecks();
+
+        glitchMenu = new ToolStripMenuItem("Glitch");
+        foreach (var level in GlitchLevel.All)
+        {
+            glitchMenu.DropDownItems.Add(new ToolStripMenuItem(level.DisplayName, null, (_, _) => SelectGlitch(level)) { Tag = level });
+        }
+
+        UpdateGlitchChecks();
+
+        publicIpItem = new ToolStripMenuItem("Show public IP", null, (_, _) => SetPublicIp(!settings.PublicIp)) { Checked = settings.PublicIp };
+        hideVirtualItem = new ToolStripMenuItem("Hide virtual adapters", null, (_, _) => SetHideVirtual(!settings.HideVirtualAdapters)) { Checked = settings.HideVirtualAdapters };
         var menu = new ContextMenuStrip();
         menu.Opening += (_, _) => UpdateAnimationChecks(); // Refresh the "Follow Windows (on/off)" label.
         menu.Items.Add(toggleItem);
         menu.Items.Add(themeMenu);
         menu.Items.Add(animationMenu);
+        menu.Items.Add(glitchMenu);
+        menu.Items.Add(sizeMenu);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(publicIpItem);
+        menu.Items.Add(hideVirtualItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => Exit()));
 
@@ -126,11 +157,32 @@ internal sealed class TrayContext : ApplicationContext
             return;
         }
 
-        var wanted = Theme.Find(fromFile.Theme);
+        // Custom themes can be added or edited live; a changed colour makes a different Theme.
+        settings.CustomThemes = fromFile.CustomThemes;
+        themes = CustomTheme.Catalog(fromFile.CustomThemes);
+        RebuildThemeMenu();
+        var wanted = CustomTheme.Find(themes, fromFile.Theme);
         settings.Theme = fromFile.Theme;
         if (wanted != theme)
         {
             ApplyTheme(wanted);
+        }
+
+        bool filterChanged = fromFile.HideVirtualAdapters != settings.HideVirtualAdapters
+            || !fromFile.HiddenAdapters.SequenceEqual(settings.HiddenAdapters);
+        settings.HideVirtualAdapters = fromFile.HideVirtualAdapters;
+        settings.HiddenAdapters = fromFile.HiddenAdapters;
+        hideVirtualItem.Checked = settings.HideVirtualAdapters;
+        if (filterChanged)
+        {
+            form.SetAdapterFilter(AdapterFilterFrom(settings));
+        }
+
+        if (fromFile.PublicIp != settings.PublicIp)
+        {
+            settings.PublicIp = fromFile.PublicIp;
+            publicIpItem.Checked = settings.PublicIp;
+            form.SetPublicIpEnabled(settings.PublicIp);
         }
 
         var wantedMode = AnimationModes.Parse(fromFile.Animations);
@@ -138,6 +190,105 @@ internal sealed class TrayContext : ApplicationContext
         if (wantedMode != animationMode)
         {
             ApplyAnimationMode(wantedMode);
+        }
+
+        int wantedSize = WidgetSizes.Normalize(fromFile.Size);
+        settings.Size = fromFile.Size;
+        if (wantedSize != sizePercent)
+        {
+            ApplySize(wantedSize);
+        }
+
+        var wantedGlitch = GlitchLevel.Find(fromFile.Glitch);
+        settings.Glitch = fromFile.Glitch;
+        if (wantedGlitch != glitchLevel)
+        {
+            ApplyGlitch(wantedGlitch);
+        }
+    }
+
+    private static AdapterFilter AdapterFilterFrom(WidgetSettings s) => new(s.HideVirtualAdapters, s.HiddenAdapters.ToArray());
+
+    private void SetPublicIp(bool enabled)
+    {
+        settings.PublicIp = enabled;
+        settings.Save();
+        publicIpItem.Checked = enabled;
+        form.SetPublicIpEnabled(enabled);
+    }
+
+    private void SetHideVirtual(bool hide)
+    {
+        settings.HideVirtualAdapters = hide;
+        settings.Save();
+        hideVirtualItem.Checked = hide;
+        form.SetAdapterFilter(AdapterFilterFrom(settings));
+    }
+
+    private void RebuildThemeMenu()
+    {
+        themeMenu.DropDownItems.Clear();
+        for (int i = 0; i < themes.Count; i++)
+        {
+            var t = themes[i];
+            if (i == Theme.All.Count)
+            {
+                themeMenu.DropDownItems.Add(new ToolStripSeparator()); // custom themes below the built-ins
+            }
+
+            themeMenu.DropDownItems.Add(new ToolStripMenuItem(t.DisplayName, null, (_, _) => SelectTheme(t)) { Tag = t });
+        }
+
+        UpdateThemeChecks();
+    }
+
+    private void SelectGlitch(GlitchLevel level)
+    {
+        settings.Glitch = level.Name;
+        settings.Save();
+        if (level != glitchLevel)
+        {
+            ApplyGlitch(level);
+        }
+    }
+
+    private void ApplyGlitch(GlitchLevel level)
+    {
+        glitchLevel = level;
+        form.SetGlitchLevel(level);
+        UpdateGlitchChecks();
+    }
+
+    private void UpdateGlitchChecks()
+    {
+        foreach (ToolStripMenuItem item in glitchMenu.DropDownItems)
+        {
+            item.Checked = item.Tag is GlitchLevel l && l == glitchLevel;
+        }
+    }
+
+    private void SelectSize(int percent)
+    {
+        settings.Size = percent;
+        settings.Save();
+        if (percent != sizePercent)
+        {
+            ApplySize(percent);
+        }
+    }
+
+    private void ApplySize(int percent)
+    {
+        sizePercent = percent;
+        form.SetSizePercent(percent);
+        UpdateSizeChecks();
+    }
+
+    private void UpdateSizeChecks()
+    {
+        foreach (ToolStripMenuItem item in sizeMenu.DropDownItems)
+        {
+            item.Checked = item.Tag is int percent && percent == sizePercent;
         }
     }
 
@@ -198,7 +349,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private void UpdateThemeChecks()
     {
-        foreach (ToolStripMenuItem item in themeMenu.DropDownItems)
+        foreach (var item in themeMenu.DropDownItems.OfType<ToolStripMenuItem>())
         {
             item.Checked = item.Tag is Theme t && t == theme;
         }

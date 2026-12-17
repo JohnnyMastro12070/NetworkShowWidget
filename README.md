@@ -1,6 +1,6 @@
 # NetworkShow
 
-A small Windows widget that shows this PC's current IPv4 addresses, one line per network adapter. It has a neon cyberpunk look with occasional glitch bursts, updates as soon as the network changes, and lives in the system tray.
+A small Windows widget that shows this PC's current IPv4 addresses, one line per network adapter, with each adapter's live download/upload speed and a one-minute graph. The header shows whether you have internet and the round trip to your router. It has a neon cyberpunk look with occasional glitch bursts, updates as soon as the network changes, and lives in the system tray.
 
 ## Requirements
 
@@ -29,6 +29,11 @@ To remove it, double-click **`uninstall.cmd`**. To also forget the window positi
 ## Use
 
 - Drag the window from anywhere on it; the position is remembered.
+- Click a row to copy its IP address.
+- The top row (`WAN`) is your **public IP**, the address the internet sees. Turn it off from the tray menu (**Show public IP**) or with `"PublicIp": false`.
+- **Hide virtual adapters** in the tray menu leaves out VMware, VirtualBox, Hyper-V, WSL and Docker adapters (VPN adapters stay). To hide particular adapters, list their names in settings.json: `"HiddenAdapters": [ "Bluetooth Network Connection" ]`.
+- Each row shows `RX` (download) and `TX` (upload) per second, and a graph of the last minute: the filled area is download, the line upload.
+- The header shows `ONLINE // GW 2 MS` (the time to your router), or `LOCAL ONLY` / `NO INTERNET` when Windows reports no internet. Nothing is sent outside your local network to find this out. The only outside request the widget makes is for the public IP: it asks `api.ipify.org` (or `icanhazip.com` as a fallback) when the network changes and every 5 minutes.
 - Alt+F4 hides it to the tray. Click the tray icon (neon "IP") to show or hide it.
 - Hover the tray icon to see the addresses; right-click it for Show/Hide and Exit.
 
@@ -49,12 +54,69 @@ Pick one from the tray icon's right-click menu (**Theme**), or set `"Theme"` in 
   "Visible": true,
   "Theme": "neon",
   "Animations": "on",
+  "Size": 125,
+  "Glitch": "high",
   "AvailableThemes": [ "crimson", "neon", "capri" ],
-  "AvailableAnimations": [ "auto", "on", "off" ]
+  "AvailableAnimations": [ "auto", "on", "off" ],
+  "AvailableSizes": [ 100, 125, 150, 175 ],
+  "AvailableGlitch": [ "off", "low", "medium", "high" ]
 }
 ```
 
-Changes to the file apply immediately while the widget is running. The `Available...` lists only show the choices; editing them does nothing. An unknown theme name falls back to crimson.
+Changes to the file apply immediately while the widget is running. The file also holds `PublicIp`, `HideVirtualAdapters`, `HiddenAdapters` and `CustomThemes` (see below). The `Available...` lists only show the choices; editing them does nothing. An unknown theme name falls back to crimson.
+
+### Custom themes
+
+Add your own themes to `"CustomThemes"` in settings.json; they appear in the tray's Theme menu under the built-in ones and update live as you edit them. Start from a built-in theme with `"Base"` and set only the colours you want to change:
+
+```json
+"Theme": "matrix",
+"CustomThemes": [
+  {
+    "Name": "matrix",
+    "DisplayName": "Matrix",
+    "Base": "neon",
+    "Primary": "#00ff41",
+    "Secondary": "#008f11",
+    "Accent": "#d1ff00",
+    "Banner": "#00ff41",
+    "Text": "#c8ffd0",
+    "Line": "#0b3d16"
+  }
+]
+```
+
+| Key | Used for |
+|---|---|
+| `Background` | Window background |
+| `Grid` | Background grid |
+| `Line` | Rules and row separators |
+| `Primary` | Frame, adapter names, download graph, scan beam |
+| `Secondary` | Accent bars, upload rate and graph, glitch tint |
+| `Accent` | Online status, row numbers, copy highlight |
+| `Alert` | No link / no internet / error |
+| `Banner` | The NE TECH banner |
+| `Text` | IP addresses |
+| `Dim` | Labels and footer |
+| `NameOpacity` | Opacity of adapter names, 0 to 1 |
+| `Title` | Optional heading above the banner |
+
+Colours are `#RRGGBB`, `#AARRGGBB` or a colour name such as `teal`. A missing or unreadable colour comes from the base theme, and a name that is already taken is ignored.
+
+## Size
+
+The widget is drawn at **125%** by default, on top of Windows' display scaling. Pick 100%, 125%, 150% or 175% from the tray menu (**Size**), or set `"Size"` in settings.json to any percentage from 75 to 300.
+
+## Glitch
+
+How much the widget glitches on its own, from the tray menu (**Glitch**) or `"Glitch"` in settings.json:
+
+- **high** (default): a burst every 1–4 seconds, single broken frames in between, heavy tearing and pixel-noise blocks.
+- **medium**: a burst every 2.5–7 seconds, with occasional single broken frames.
+- **low**: an occasional burst every 5–14 seconds.
+- **off**: no glitches on their own, only a short one when an address changes or you copy one.
+
+Glitches are part of the animations, so with `"Animations": "off"` there are none.
 
 ## Animations
 

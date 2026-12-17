@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace NetworkShow;
 
@@ -18,11 +19,35 @@ internal sealed class WidgetSettings
     /// <summary>"on" (default) or "off"; "auto" follows the Windows animation-effects setting.</summary>
     public string Animations { get; set; } = AnimationModes.Default.ToName();
 
+    /// <summary>How much the widget glitches on its own: off, low, medium or high (default).</summary>
+    public string Glitch { get; set; } = GlitchLevel.Default.Name;
+
+    /// <summary>Show the address the internet sees (asked from api.ipify.org, the only outside request).</summary>
+    public bool PublicIp { get; set; } = true;
+
+    /// <summary>Leave out VMware, VirtualBox, Hyper-V, WSL and Docker adapters.</summary>
+    public bool HideVirtualAdapters { get; set; }
+
+    /// <summary>Adapter names (or descriptions) to leave out, e.g. "Bluetooth Network Connection".</summary>
+    public List<string> HiddenAdapters { get; set; } = new();
+
+    /// <summary>User-defined themes; see <see cref="CustomTheme"/>.</summary>
+    public List<CustomTheme> CustomThemes { get; set; } = new();
+
+    /// <summary>Widget size in percent, on top of the display's own scaling; see <see cref="WidgetSizes"/>.</summary>
+    public int Size { get; set; } = WidgetSizes.Default;
+
     /// <summary>Written to the file so whoever edits it can see the choices; ignored when reading.</summary>
-    public string[] AvailableThemes => NetworkShow.Theme.All.Select(t => t.Name).ToArray();
+    public string[] AvailableThemes => CustomTheme.Catalog(CustomThemes).Select(t => t.Name).ToArray();
 
     /// <summary>Written to the file so whoever edits it can see the choices; ignored when reading.</summary>
     public string[] AvailableAnimations => AnimationModes.Names;
+
+    /// <summary>Written to the file so whoever edits it can see the choices; ignored when reading.</summary>
+    public int[] AvailableSizes => WidgetSizes.Presets;
+
+    /// <summary>Written to the file so whoever edits it can see the choices; ignored when reading.</summary>
+    public string[] AvailableGlitch => GlitchLevel.All.Select(l => l.Name).ToArray();
 
     public static string FilePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -35,6 +60,7 @@ internal sealed class WidgetSettings
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, // keeps custom themes short
     };
 
     /// <summary>Loads the file, or returns defaults if it is missing or unreadable.</summary>
